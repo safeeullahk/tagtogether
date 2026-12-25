@@ -1,0 +1,48 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>TagTogether • Christmas gift book</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f3e9;color:#193e35;font:16px/1.5 system-ui}header{background:#103e35;color:ivory;padding:32px max(5%,calc(50% - 510px));border-top:8px solid #c64b38}h1,h2{font:normal 44px Georgia;margin:8px 0}h2{font-size:29px}small,label{font-weight:650}main{max-width:1050px;padding:16px;margin:auto}section,article{padding:20px;background:#fffefa;border-radius:18px;margin:12px 0;border:1px solid #e1ded1;overflow-wrap:anywhere}article{padding:14px}button,input,textarea{font:inherit;color:inherit;border:1px solid #bbbfb5;padding:11px;border-radius:9px;background:white}input,textarea{display:block;width:100%;margin:6px 0 12px}button{cursor:pointer;margin:4px 4px 4px 0;font-weight:600}button:hover{outline:2px solid #e6b858}.hot{background:#ad3728;color:white;border:none;padding:14px 21px}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}canvas{width:100%;display:block;border-radius:12px}summary{cursor:pointer}p{margin:9px 0}#warn{color:#952a17}#prints{display:none}@media(max-width:720px){.two{display:block}h1{font-size:37px}}@media print{body>*:not(#prints){display:none}#prints{display:block}canvas{break-inside:avoid;width:155mm;max-width:100%;margin:6mm auto;border:1px dashed #aaa}}
+</style><header><small>✦ &nbsp; CHRISTMAS &nbsp; / &nbsp; Free</small><h1>TagTogether</h1>Keep the names when the wrapping is gone.</header>
+<main><div id=warn></div><div class=two><div><section><h2 id=heading>Unwrap a gift</h2><form id=form><label>For<input required maxlength=40 id=kid list=kids placeholder="Mia"></label><label>Gift<input required maxlength=64 id=gift placeholder="a red bike"></label><label>From · leave blank if the tag is missing<input maxlength=40 id=who list=names placeholder="Aunt Jo"></label><datalist id=kids></datalist><datalist id=names></datalist><label>A moment to remember · optional<input maxlength=100 id=detail placeholder="Mia rode it before breakfast!"></label><button class=hot id=submitter>Save gift</button><button type=button id=cancel hidden>Cancel</button></form><button id=sample>Try sample</button> <button id=undo disabled>Undo</button><p id=notice role=status></p></section>
+<section><h2>Gift book</h2><b id=count></b><p><button id=filter>Missing tags only</button></p><div id=list></div></section></div>
+<div><section><h2>Thank-you desk</h2><p id=summary></p><div id=desk></div></section><section><h2>Keep a copy</h2>Local to this browser. Back up before closing, especially when opening from a file. No automatic messages or uploads.<p><button id=save>Backup JSON</button><button id=restore>Restore</button><input id=file type=file accept=".json" style="display:none"><button id=clear>Clear book</button></p><details><summary>How this works</summary>Use the same name for one giver, and distinct labels for different people. Blank tags stay separate. Edit a gift to fix a tag. Changing a group resets its thank-you status and any custom wording. Restore replaces the book. Only open backups you trust.</details></section></div></div></main><div id=prints></div>
+<script>
+const $=id=>document.getElementById(id),key='tagtogether-Free-1',clean=s=>s.trim().replace(/\s+/g,' '),norm=s=>clean(s).toLowerCase()
+function groups(rows){let m=new Map;for(let r of rows){let id=norm(r.who);if(!id)continue;if(!m.has(id))m.set(id,[]);m.get(id).push(r)}return [...m.values()]}
+function stats(rows){let p=groups(rows).filter(g=>!g.every(r=>r.done)).length,n=rows.filter(r=>!r.who).length;return rows.length+' gifts  ·  '+n+' untagged  ·  '+p+' to thank'}
+function valid(rows){return Array.isArray(rows)&&rows.length<=500&&rows.every(r=>r&&['kid','gift','who','detail'].every((f,i)=>typeof r[f]=='string'&&r[f].length<=[40,64,40,100][i])&&clean(r.gift)&&clean(r.kid)&&typeof r.done=='boolean'&&(r.note===undefined||typeof r.note=='string'&&r.note.length<=120000))}
+function item(kid,gift,who,detail=''){return {kid,gift,who,detail,done:false}}
+function resetGroup(rows,id){for(let r of rows)if(norm(r.who)==norm(id)){r.done=false;delete r.note}}
+const example=()=>[item('Mia','a bike','Aunt Jo','Mia rode it before breakfast!'),item('Leo','a kite','Aunt Jo'),item('Leo','a scarf','')]
+/*FAMILY*/
+let rows=[],old=null,editing=-1,missing=false
+try{let s=JSON.parse(localStorage.getItem(key)||'[]');if(valid(s))rows=s;else throw Error()}catch{$('warn').textContent='Storage unavailable or invalid. Use a backup.'}
+function el(p,tag,txt){let e=document.createElement(tag);e.textContent=txt;p.append(e);return e}
+function btn(p,t,cb){let e=el(p,'button',t);e.onclick=cb;return e}
+function persist(){try{localStorage.setItem(key,JSON.stringify(rows))}catch{$('warn').textContent='Session only. Download a backup before leaving.'}}
+function stop(){editing=-1;$('form').reset();$('cancel').hidden=true;$('heading').textContent='Unwrap a gift';$('submitter').textContent='Save gift'}
+function change(fn,msg){old=JSON.stringify(rows);fn();stop();persist();draw();$('notice').textContent=msg}
+function draw(){
+ $('undo').disabled=!old;$('sample').hidden=!!rows.length;$('count').textContent=stats(rows);$('filter').textContent=missing?'Show all':'Missing tags only'
+ for(let id of ['list','desk','kids','names'])$(id).replaceChildren()
+ for(let [id,f] of [['kids','kid'],['names','who']])for(let v of new Set(rows.map(r=>r[f]).filter(Boolean)))el($(id),'option',v).value=v
+ rows.forEach((r,i)=>{if(missing&&r.who)return;let a=el($('list'),'article','');el(a,'b',r.kid+' • '+r.gift);el(a,'p',r.who?'From '+r.who:'?  Missing tag');if(r.detail)el(a,'p',r.detail)
+ btn(a,r.who?'Edit':'Match tag',()=>{editing=i;for(let f of ['kid','gift','who','detail'])$(f).value=r[f];$('cancel').hidden=false;$('heading').textContent='Edit gift';$('submitter').textContent='Update gift';$('form').scrollIntoView();$('who').focus()})
+ btn(a,'Remove',()=>{if(confirm('Remove this gift?'))change(()=>{rows.splice(i,1);resetGroup(rows,r.who)},'Removed')})})
+ let gs=groups(rows);$('summary').textContent=gs.length?'Grouped by giver. Mark done after thanking them.':'Add a gift with a known giver to start.'
+ for(let g of gs){let a=el($('desk'),'article','');el(a,'b',(g.every(r=>r.done)?'✓ ':'')+g[0].who);for(let r of g)el(a,'p',r.kid+' — '+r.gift)
+ /*CARD*/
+ let done=g.every(r=>r.done);btn(a,done?'Reopen':'Mark thanked',()=>change(()=>g.forEach(r=>r.done=!done),'Updated'))}
+ /*PRINT*/
+}
+$('form').onsubmit=e=>{e.preventDefault();let r=item(...['kid','gift','who','detail'].map(f=>clean($(f).value)));if(!r.kid||!r.gift||editing<0&&rows.length>=500){$('notice').textContent='Enter a recipient and gift. Maximum 500 gifts.';return}
+ if(rows.some((x,i)=>i!==editing&&['kid','gift','who'].every(f=>norm(x[f])===norm(r[f])))&&!confirm('This looks like a duplicate. Save anyway?'))return
+ change(()=>{if(editing>=0){resetGroup(rows,rows[editing].who);rows[editing]=r}else rows.push(r);resetGroup(rows,r.who)},'Saved '+r.gift);missing=false;draw();$('kid').value=r.kid;$('gift').focus()}
+$('undo').onclick=()=>{rows=JSON.parse(old);old=null;stop();missing=false;persist();draw();$('notice').textContent='Undone'}
+$('cancel').onclick=stop;$('sample').onclick=()=>change(()=>rows=example(),'Sample loaded. Undo to remove.')
+$('filter').onclick=()=>{missing=!missing;draw()}
+$('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(rows)],{type:'application/json'}));a.download='TagTogether.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$('clear').onclick=()=>{if(confirm('Clear this book? Back up first.'))change(()=>{rows=[];missing=false},'Cleared')}
+$('restore').onclick=()=>$('file').click()
+$('file').onchange=async e=>{try{let f=e.target.files[0];if(!f)return;if(f.size>16000000)throw Error();let s=JSON.parse(await f.text());if(!valid(s))throw Error();if(confirm('Replace with '+s.length+' gifts?'))change(()=>{rows=s;missing=false},'Restored')}catch{$('notice').textContent='Invalid backup file.'}finally{e.target.value=''}}
+draw()
+</script></html>
